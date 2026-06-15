@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Змейка против Кобры: Финал</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; }
+        body {
+            background-color: #141414;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+            overflow: hidden;
+        }
+        #ui-top {
+            display: flex;
+            gap: 20px;
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            background: #222;
+            padding: 8px 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            width: 100%;
+            max-width: 800px;
+            justify-content: space-between;
+        }
+        .stats-group { display: flex; gap: 15px; }
+        #boss-warning {
+            color: #ff3333;
+            animation: blink 0.8s infinite alternate;
+            visibility: hidden;
+        }
+        @keyframes blink { from { opacity: 1; } to { opacity: 0.2; } }
+        
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+        }
+        canvas {
+            background-color: #0b0b0b;
+            border: 4px solid #333;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+            display: block;
+        }
+        
+        /* Экран Меню */
+        #menu-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 15, 15, 0.95);
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            transition: opacity 0.3s ease;
+        }
+        #menu-screen.hidden { display: none; }
+        h1 {
+            font-size: 42px;
+            margin-bottom: 5px;
+            color: #4CAF50;
+            text-shadow: 0 0 10px rgba(76,175,80,0.3);
+            text-align: center;
+        }
+        .subtitle { color: #888; margin-bottom: 25px; font-size: 14px; }
+        
+        /* Выбор скинов */
+        .skin-select-title { font-size: 18px; margin-bottom: 10px; font-weight: bold; }
+        .skin-options { display: flex; gap: 15px; margin-bottom: 35px; }
+        .skin-btn {
+            background: #2a2a2a;
+            border: 2px solid #444;
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+        .skin-btn:hover { border-color: #888; }
+        .skin-btn.active { border-color: #4CAF50; background: #1e3d22; box-shadow: 0 0 10px rgba(76,175,80,0.4); }
+        
+        #start-btn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 22px;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(76,175,80,0.4);
+            transition: transform 0.1s, background 0.2s;
+        }
+        #start-btn:hover { background: #45a049; transform: scale(1.05); }
+        
+        /* Мобильное управление */
+        #controls-phone {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 12px;
+            gap: 5px;
+        }
+        .row { display: flex; gap: 5px; }
+        .btn-dir {
+            width: 55px;
+            height: 55px;
+            background: #2a2a2a;
+            border: 2px solid #444;
+            border-radius: 10px;
+            color: white;
+            font-size: 22px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .btn-dir:active { background: #444; background-color: #4CAF50; }
+
+        @media(max-height: 800px) {
+            #game-container { transform: scale(0.85); margin: -40px 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-top">
+        <div class="stats-group">
+            <div>Счёт: <span id="score">0</span></div>
+            <div>Рекорд: <span id="high-score">0</span></div>
+            <div>Уровень: <span id="level">1</span></div>
+        </div>
+        <div id="boss-warning">⚠️ АГРЕССИВНАЯ КОБРА НА КАРТЕ!</div>
+    </div>
+
+    <div id="game-container">
+        <div id="menu-screen">
+            <h1>ЗМЕЙКА: БИТВА С КОБРОЙ</h1>
+            <div class="subtitle">Управление: WASD / Стрелки / Кнопки на экране</div>
+            
+            <div class="skin-select-title">ВЫБЕРИ СВОЙ С К И Н:</div>
+            <div class="skin-options">
+                <button class="skin-btn active" onclick="setSkin('classic', this)">КЛАССИК</button>
+                <button class="skin-btn" onclick="setSkin('neon', this)">НЕОН ✨</button>
+                <button class="skin-btn" onclick="setSkin('fire', this)">ОГОНЬ 🔥</button>
+            </div>
+            
+            <button id="start-btn" onclick="startGame()">ИГРАТЬ 🚀</button>
+        </div>
+        
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+    </div>
+
+    <div id="controls-phone">
+        <div class="row">
+            <div class="btn-dir" id="phone-up">▲</div>
+        </div>
+        <div class="row">
+            <div class="btn-dir" id="phone-left">◀</div>
+            <div class="btn-dir" id="phone-down">▼</div>
+            <div class="btn-dir" id="phone-right">▶</div>
+        </div>
+    </div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Звуковой движок Web Audio API
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playSound(type) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === 'eat') {
+        osc.frequency.setValueAtTime(450, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(900, audioCtx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.08);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.08);
+    } else if (type === 'hit') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+        osc.frequency.linearRampToValueAtTime(60, audioCtx.currentTime + 0.25);
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.25);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.25);
+    } else if (type === 'explode') {
+        // Звук мощного взрыва босса
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+        osc.frequency.linearRampToValueAtTime(10, audioCtx.currentTime + 0.6);
+        gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+        gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.6);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.6);
+    } else if (type === 'gameover') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(280, audioCtx.currentTime);
+        osc.frequency.linearRampToValueAtTime(40, audioCtx.currentTime + 0.8);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.8);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.8);
+    }
+}
+
+// Глобальные состояния
+let score = 0;
+let highScore = localStorage.getItem('snake_boss_highscore') || 0;
+document.getElementById('high-score').innerText = highScore;
+let level = 1;
+let gameOver = false;
+let gameStarted = false;
+let currentSkin = 'classic';
+let particles = []; // Для анимации взрыва
+
+// Игрок (Змейка)
+const snake = {
+    x: 150, y: 300,
+    radius: 12, speed: 3.2,
+    angle: 0, targetAngle: 0,
+    history: [], length: 35
+};
+
+// Яблоко
+const apple = { x: 0, y: 0, radius: 10 };
+function spawnApple() {
+    apple.x = Math.random() * (canvas.width - 60) + 30;
+    apple.y = Math.random() * (canvas.height - 60) + 30;
+}
+spawnApple();
+
+// ФИНАЛЬНЫЙ БОСС Кобра
+const boss = {
+    x: 750, y: 300,
+    radius: 24, // Огромный размер
+    speed: 1.6, baseSpeed: 1.6,
+    angle: Math.PI, history: [],
+    segmentsCount: 0, maxSegments: 7,
+    color: '#d32f2f'
+};
+
+// Обработка ввода (Клавиатура)
+const keys = {};
+window.addEventListener('keydown', e => {
+    keys[e.key.toLowerCase()] = true;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+});
+window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+// Логика нажатий (включая наэкранные кнопки)
+let phoneDir = { x: 0, y: 0 };
+function setupPhoneButtons() {
+    const setDir = (x, y) => { phoneDir.x = x; phoneDir.y = y; };
+    
+    document.getElementById('phone-up').onpointerdown = () => setDir(0, -1);
+    document.getElementById('phone-down').onpointerdown = () => setDir(0, 1);
+    document.getElementById('phone-left').onpointerdown = () => setDir(-1, 0);
+    document.getElementById('phone-right').onpointerdown = () => setDir(1, 0);
+    
+    // Сброс при отпускании (необязательно, но делает управление отзывчивым)
+    const resetDir = () => { phoneDir.x = 0; phoneDir.y = 0; };
+    document.onpointerup = resetDir;
+}
+setupPhoneButtons();
+
+function handleInput() {
+    let dx = 0; let dy = 0;
+    
+    // Клавиатура WASD / Стрелки
+    if (keys['arrowup'] || keys['w']) dy = -1;
+    if (keys['arrowdown'] || keys['s']) dy = 1;
+    if (keys['arrowleft'] || keys['a']) dx = -1;
+    if (keys['arrowright'] || keys['d']) dx = 1;
+
+    // Смартфон перекрывает, если кнопки зажаты
+    if (phoneDir.x !== 0 || phoneDir.y !== 0) {
+        dx = phoneDir.x; dy = phoneDir.y;
+    }
+
+    if (dx !== 0 || dy !== 0) {
+        snake.targetAngle = Math.atan2(dy, dx);
+    }
+}
+
+// Система скинов в меню
+function setSkin(skinName, element) {
+    currentSkin = skinName;
+    document.querySelectorAll('.skin-btn').forEach(btn => btn.classList.remove('active'));
+    element.classList.add('active');
+}
+
+function startGame() {
+    document.getElementById('menu-screen').classList.add('hidden');
+    gameStarted = true;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function spawnBoss() {
+    boss.x = canvas.width + 150;
+    boss.y = canvas.height / 2;
+    boss.segmentsCount = boss.maxSegments;
+    boss.history = [];
+    document.getElementById('boss-warning').style.visibility = 'visible';
+}
+
+// Создание частиц для эффекта взрыва
+function createExplosion(x, y, count = 40) {
+    playSound('explode');
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x: x, y: y,
+            vx: (Math.random() - 0.5) * 8,
+            vy: (Math.random() - 0.5) * 8,
+            radius: Math.random() * 5 + 2,
+            alpha: 1,
+            color: Math.random() > 0.5 ? '#ff5722' : '#ffeb3b'
+        });
+    }
+}
+
+function update() {
+    if (!gameStarted || gameOver) return;
+
+    handleInput();
+
+    // Плавный поворот игрока
+    let angleDiff = snake.targetAngle - snake.angle;
+    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+    snake.angle += angleDiff * 0.12;
+
+    // Движение игрока
+    snake.x += Math.cos(snake.angle) * snake.speed;
+    snake.y += Math.sin(snake.angle) * snake.speed;
+
+    // Столкновение со стеной
+    if (snake.x < 0 || snake.x > canvas.width || snake.y < 0 || snake.y > canvas.height) {
+        triggerGameOver();
+    }
+
+    // Запись трека игрока
+    snake.history.unshift({ x: snake.x, y: snake.y });
+    if (snake.history.length > snake.length) {
+        snake.history.pop();
+    }
+
+    // Поедание яблок
+    let distToApple = Math.hypot(snake.x - apple.x, snake.y - apple.y);
+    if (distToApple < snake.radius + apple.radius) {
+        score += 1;
+        snake.length += 6;
+        if (score > highScore) {
+            highScore = score;
+            localStorage.setItem('snake_boss_highscore', highScore);
+            document.getElementById('high-score').innerText = highScore;
+        }
+        document.getElementById('score').innerText = score;
+        playSound('eat');
+        spawnApple();
+
+        // Прогрессия уровней
+        if (score % 5 === 0) {
+            level++;
+            document.getElementById('level').innerText = level;
+            snake.speed += 0.25;
+            
+            // Босс приходит на 3 уровне
+            if (level === 3 && boss.segmentsCount === 0) {
+                spawnBoss();
+            }
+        }
+    }
+
+    // Логика Агрессивного ИИ Босса
+    if (boss.segmentsCount > 0) {
+        let distanceToPlayer = Math.hypot(snake.x - boss.x, snake.y - boss.y);
+        
+        // Умный ИИ: Если игрок далеко, Кобра совершает яростный рывок (ускоряется)
+        if (distanceToPlayer > 320) {
+            boss.speed = boss.baseSpeed * 1.7;
+        } else {
+            boss.speed = boss.baseSpeed;
+        }
+
+        let targetBossAngle = Math.atan2(snake.y - boss.y, snake.x - boss.x);
+        let bAngleDiff = targetBossAngle - boss.angle;
+        while (bAngleDiff < -Math.PI) bAngleDiff += Math.PI * 2;
+        while (bAngleDiff > Math.PI) bAngleDiff -= Math.PI * 2;
+        boss.angle += bAngleDiff * 0.04; // Кобра маневренная
+
+        boss.x += Math.cos(boss.angle) * boss.speed;
+        boss.y += Math.sin(boss.angle) * boss.speed;
+
+        boss.history.unshift({ x: boss.x, y: boss.y });
+        let maxBossHistoryLength = boss.segmentsCount * 16;
+        if (boss.history.length > maxBossHistoryLength) {
+            boss.history.pop();
+        }
+
+        // Обработка кусей за хвост
+        let tailIndex = Math.min(boss.history.length - 1, (boss.segmentsCount - 1) * 16);
+        if (tailIndex > 0) {
+            let tailPos = boss.history[tailIndex];
+            let distToTail = Math.hypot(snake.x - tailPos.x, snake.y - tailPos.y);
+            
+            if (distToTail < snake.radius + boss.radius) {
+                boss.segmentsCount--;
+                score += 15;
+                document.getElementById('score').innerText = score;
+                
+                // Эффект микро-взрыва при откусывании сегмента
+                createExplosion(tailPos.x, tailPos.y, 12);
+                
+                // Отскок
+                snake.x -= Math.cos(snake.angle) * 35;
+                snake.y -= Math.sin(snake.angle) * 35;
+
+                // Полная смерть Босса — Финальный огромный взрыв!
+                if (boss.segmentsCount <= 0) {
+                    createExplosion(boss.x, boss.y, 60);
+                    document.getElementById('boss-warning').style.visibility = 'hidden';
+                    score += 100; // Бонус за победу над боссом
+                    document.getElementById('score').innerText = score;
+                    setTimeout(() => {
+                        alert("🎉 ПОБЕДА! Вы уничтожили ФИНАЛЬНОГО БОССА!");
+                    }, 500);
+                }
+                return;
+            }
+        }
+
+        // Врезание в голову/тело — поражение
+        for (let i = 0; i < boss.history.length; i += 4) {
+            if (i > tailIndex - 8) continue; // хвост не трогаем
+            let pos = boss.history[i];
+            let distToBody = Math.hypot(snake.x - pos.x, snake.y - pos.y);
+            if (distToBody < snake.radius + (boss.radius * 0.75)) {
+                triggerGameOver();
+            }
+        }
+    }
+
+    // Обновление частиц взрыва
+    for (let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= 0.02;
+        if (p.alpha <= 0) particles.splice(i, 1);
+    }
+}
+
+function triggerGameOver() {
+    gameOver = true;
+    playSound('gameover');
+    setTimeout(() => {
+        alert(`Игра окончена!\nВаш счёт: ${score}\nРекорд: ${highScore}`);
+        document.location.reload();
+    }, 100);
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Сетка
+    ctx.strokeStyle = '#1a1a1a';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < canvas.width; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+    }
+    for (let y = 0; y < canvas.height; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    }
+
+    // Красивое сочное яблоко
+    ctx.shadowBlur = 10; ctx.shadowColor = '#ff3333';
+    ctx.beginPath();
+    ctx.arc(apple.x, apple.y, apple.radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#ff3333'; ctx.fill();
+    ctx.shadowBlur = 0; // Сброс свечения
+    
+    ctx.beginPath();
+    ctx.ellipse(apple.x + 2, apple.y - 10, 3, 5, Math.PI/4, 0, Math.PI*2);
+    ctx.fillStyle = '#8bc34a'; ctx.fill();
+
+    // Отрисовка частиц взрыва
+    particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI*2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+        ctx.restore();
+    });
+
+    // Отрисовка БОССА КОБРЫ
+    if (boss.segmentsCount > 0) {
+        ctx.shadowBlur = 12; ctx.shadowColor = '#b71c1c';
+        for (let i = boss.segmentsCount - 1; i >= 0; i--) {
+            let index = i * 16;
+            if (index < boss.history.length) {
+                let pos = boss.history[index];
+                ctx.beginPath();
+                let currentRadius = boss.radius * (0.45 + (i / boss.segmentsCount) * 0.55);
+                ctx.arc(pos.x, pos.y, currentRadius, 0, Math.PI * 2);
+                // Последний сегмент (уязвимый хвост) мигает желто-золотым
+                ctx.fillStyle = (i === boss.segmentsCount - 1) ? '#ffd700' : boss.color;
+                ctx.fill();
+                ctx.strokeStyle = '#1a0000'; ctx.lineWidth = 2; ctx.stroke();
+            }
+        }
+        
+        // Массивная голова Кобры
+        ctx.beginPath();
+        ctx.arc(boss.x, boss.y, boss.radius + 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#880e4f'; ctx.fill();
+        
+        // Корона лидера Кобр
+        ctx.fillStyle = '#ffeb3b';
+        ctx.beginPath();
+        ctx.moveTo(boss.x - 12, boss.y - boss.radius);
+        ctx.lineTo(boss.x - 18, boss.y - boss.radius - 18);
+        ctx.lineTo(boss.x - 6, boss.y - boss.radius - 8);
+        ctx.lineTo(boss.x, boss.y - boss.radius - 24);
+        ctx.lineTo(boss.x + 6, boss.y - boss.radius - 8);
+        ctx.lineTo(boss.x + 18, boss.y - boss.radius - 18);
+        ctx.lineTo(boss.x + 12, boss.y - boss.radius);
+        ctx.closePath(); ctx.fill();
+        ctx.shadowBlur = 0;
+    }
+
+    // Стилизация игрока на базе Скинов
+    ctx.save();
+    if (currentSkin === 'neon') {
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = '#00e5ff';
+    }
+
+    // Рисуем хвост игрока
+    for (let i = snake.history.length - 1; i > 0; i -= 2) {
+        let pos = snake.history[i];
+        ctx.beginPath();
+        let r = snake.radius * (0.3 + 0.7 * (1 - i / snake.history.length));
+        ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+
+        // Настройка цвета по скину
+        if (currentSkin === 'classic') {
+            ctx.fillStyle = '#4CAF50';
+        } else if (currentSkin === 'neon') {
+            ctx.fillStyle = '#00b0ff';
+        } else if (currentSkin === 'fire') {
+            // Огненный градиент в зависимости от глубины хвоста
+            let red = Math.floor(200 + (i / snake.history.length) * 55);
+            let green = Math.floor((1 - i / snake.history.length) * 150);
+            ctx.fillStyle = `rgb(${red}, ${green}, 0)`;
+        }
+        ctx.fill();
+    }
+
+    // Голова игрока
+    ctx.beginPath();
+    ctx.arc(snake.x, snake.y, snake.radius, 0, Math.PI * 2);
+    if (currentSkin === 'classic') ctx.fillStyle = '#2e7d32';
+    else if (currentSkin === 'neon') ctx.fillStyle = '#00e5ff';
+    else if (currentSkin === 'fire') ctx.fillStyle = '#ff3d00';
+    ctx.fill();
+    ctx.restore();
+
+    // Глазки (вращаются за направлением)
+    const eyeOffsetAngle = 0.48;
+    const eyeDist = 6.5;
+    let leftEyeX = snake.x + Math.cos(snake.angle - eyeOffsetAngle) * eyeDist;
+    let leftEyeY = snake.y + Math.sin(snake.angle - eyeOffsetAngle) * eyeDist;
+    let rightEyeX = snake.x + Math.cos(snake.angle + eyeOffsetAngle) * eyeDist;
+    let rightEyeY = snake.y + Math.sin(snake.angle + eyeOffsetAngle) * eyeDist;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(leftEyeX, leftEyeY, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(rightEyeX, rightEyeY, 3.5, 0, Math.PI * 2); ctx.fill();
+
+    // Зрачки
+    let pupilX = Math.cos(snake.angle) * 1.2;
+    let pupilY = Math.sin(snake.angle) * 1.2;
+    ctx.fillStyle = '#000000';
+    ctx.beginPath(); ctx.arc(leftEyeX + pupilX, leftEyeY + pupilY, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(rightEyeX + pupilX, rightEyeY + pupilY, 1.8, 0, Math.PI * 2); ctx.fill();
+}
+
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+</body>
+</html>
